@@ -1,9 +1,8 @@
 import express from "express";
 import bookRoute from "./route/books.js";
 import multer from "multer";
-import { storage } from "./config/multer.js";
-import { connectDB } from "./config/db.js";
-import { Person } from "./models/person.js";
+import cookieParser from "cookie-parser";
+import session from "express-session";
 
 const app = express();
 const PORT = 3000;
@@ -15,8 +14,6 @@ const PORT = 3000;
 //         fileSize:1024000 // dia dalam bytes jadi buat 1024kb harus 1024000
 //     }});
 // app.use(upload.single('image'));
-
-await connectDB();
 
 // basic middleware
 app.use(express.json());
@@ -32,65 +29,53 @@ app.use(express.urlencoded({ extended: true }));
 //   res.send("Form Received");
 // });
 
+// dari yt dlu
+//2.45.17
+app.use(cookieParser());
+app.use(
+  session({
+    secret: "sample-secret",
+    resave: false,
+    saveUninitialized: false,
+  })
+);
 
-// dari yt dlu 
-//saving data in mongo db (create also but not use .create())
-app.post('/person', async (req,res) => {
-    try{
-        const {email , name ,age} = req.body;
-        const newPerson = new Person({
-            name,
-            age,
-            email
-        })
-        await newPerson.save()
-        console.log(newPerson);
-        res.send('Person Added');
-    }catch(err){
-        res.send(err.message);
-    }
+const users = [];
+
+app.get("/", (req, res) => {
+  res.send("hello express");
+});
+
+
+app.post("/register", async (req, res) => {
+  const { username , password} = req.body;
+  users.push({
+    username,
+    password
+  })
+  res.send('User Registered');
+  console.log(users);
 })
 
-// updating data in mongodb
-app.put('/person', async (req,res) => {
-    const {id} = req.body;
-    const personData = await Person.findByIdAndUpdate(id, {age: 28})
-    console.log(personData);
-    res.send('Person Updated');
+app.post("/login", async (req, res) => {
+  const { username , password} = req.body;
+  console.log(username , password);
+  const user = users.find((u) => u.username === username);
+  if(!user || password !== user.password){
+    return res.send('Not Authorized');
+  }
+
+  req.session.user = user
+  console.log(user);
+  res.send('User Log In');
 })
 
-// deleting data in mongodb
-
-app.delete('/person/:id', async (req, res) => {
-    const {id}= req.params;
-    const personData = await Person.findByIdAndDelete(id);
-
-    res.send("User Deleted");
+app.get("/dashboard", (req, res) => {
+  if(!req.session.user){
+    return res.send("Unauthorized");
+  }
+  res.send(`Welcome ${req.session.user.username}`);
 })
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 app.listen(PORT, () => {
   console.log(`Running on http://localhost:${PORT}`);
