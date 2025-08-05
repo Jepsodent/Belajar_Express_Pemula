@@ -1,8 +1,7 @@
 import express from "express";
 import bookRoute from "./route/books.js";
-import multer from "multer";
-import cookieParser from "cookie-parser";
-import session from "express-session";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
 const app = express();
 const PORT = 3000;
@@ -30,15 +29,6 @@ app.use(express.urlencoded({ extended: true }));
 // });
 
 // dari yt dlu
-//2.45.17
-app.use(cookieParser());
-app.use(
-  session({
-    secret: "sample-secret",
-    resave: false,
-    saveUninitialized: false,
-  })
-);
 
 const users = [];
 
@@ -46,36 +36,43 @@ app.get("/", (req, res) => {
   res.send("hello express");
 });
 
-
 app.post("/register", async (req, res) => {
-  const { username , password} = req.body;
+  const { username, password } = req.body;
+  const hashedPassword = await bcrypt.hash(password, 10);
   users.push({
     username,
-    password
-  })
-  res.send('User Registered');
+    password: hashedPassword,
+  });
   console.log(users);
-})
+  res.send("User Registered");
+});
 
 app.post("/login", async (req, res) => {
-  const { username , password} = req.body;
-  console.log(username , password);
+  const { username, password } = req.body;
   const user = users.find((u) => u.username === username);
-  if(!user || password !== user.password){
-    return res.send('Not Authorized');
-  }
 
-  req.session.user = user
-  console.log(user);
-  res.send('User Log In');
-})
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return res.send("Not Authorized");
+  }
+  const token = jwt.sign({ username }, "test#Secret");
+  console.log(token);
+  res.json({ token });
+  // res.send('User Log In');
+});
 
 app.get("/dashboard", (req, res) => {
-  if(!req.session.user){
-    return res.send("Unauthorized");
+  try {
+    const token = req.header("Authorization");
+    const decodedToken = jwt.verify(token, "test#Secret");
+    if (decodedToken.username) {
+      res.send(`Welcome, ${decodedToken.username}`);
+    } else {
+      res.send(`Access Denied`);
+    }
+  } catch (err) {
+    res.send('Access Denied')
   }
-  res.send(`Welcome ${req.session.user.username}`);
-})
+});
 
 app.listen(PORT, () => {
   console.log(`Running on http://localhost:${PORT}`);
